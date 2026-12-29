@@ -18,16 +18,18 @@ const signIn = async () => {
 
   try {
     await axios.get('/sanctum/csrf-cookie')
-
     const response = await axios.post('/login', {
       login: login.value,
       password: password.value,
     })
 
     localStorage.setItem('user', JSON.stringify(response.data.user))
+    window.dispatchEvent(new Event('auth-changed'))
 
     await router.push('/')
   } catch (error) {
+    console.error('Login error:', error.response?.status, error.response?.data)
+
     if (error.response?.status === 422) {
       errorMessage.value =
         error.response.data.message ||

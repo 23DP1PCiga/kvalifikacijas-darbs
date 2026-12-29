@@ -1,3 +1,4 @@
+
 import './bootstrap'
 import { createApp } from 'vue'
 import App from './components/App.vue'
@@ -15,20 +16,14 @@ const vuetify = createVuetify({
     themes: {
       light: {
         colors: {
-          primary: '#231F1D',     // galvenā tumšā krāsa (pogas, virsraksti)
-          secondary: '#56514D',   // otrā krāsa
-          accent: '#99CBB5',      // piparmētru akcents
-          background: '#F4F2F1',  // lapas fons (ļoti gaiša #DAD6D4 nokrāsa)
-          surface: '#FFFFFF',
+          pine: '#302F2C',
+          paper: '#EFEDE3',
+          mist: '#D2CFC2',
+          sage: '#E3E0D4',
+          clay: '#B87D65',
+          muted: '#77746C',
 
-          ink: '#231F1D',         // virsraksti, tumšās sadaļas, pogas
-          graphite: '#332E2B',    // pamatteksts
-          plum: '#56514D',        // sekundārais teksts
-          steel: '#8E8986',       // apmales, neitrāli elementi, teksts uz tumša fona
-          mist: '#DAD6D4',        // gaiši pelēks (līnijas, lauki, pogas)
-          mint: '#99CBB5',        // akcents uz tumša fona (CTA, logotips, vāki)
-          moss: '#38705A',        // papildu akcents: tumšāka mint nokrāsa tekstam uz gaiša fona
-          paper: '#F4F2F1',
+        
         },
       },
     },
@@ -36,5 +31,6 @@ const vuetify = createVuetify({
 })
 
 createApp(App)
-  .use(router).use(vuetify)
+  .use(router)
+  .use(vuetify)
   .mount('#app')

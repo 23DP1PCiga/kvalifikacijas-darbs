@@ -2,7 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 import Home from '../components/Home.vue';
 import Register from '../components/Register.vue'
 import Login from '../components/Login.vue'
-import Books from '../components/Gramatas.vue'
+import Books from '../components/Books.vue'
 import BookPage from '../components/BookPage.vue'
 
 import Saved from '../components/Saved.vue'

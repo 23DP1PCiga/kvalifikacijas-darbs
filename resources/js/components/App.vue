@@ -8,151 +8,159 @@ export default {
     }
   },
 
-  // Ielādē pieslēgtā lietotāja datus.
   mounted() {
-    const savedUser = localStorage.getItem('user')
-    this.user = savedUser ? JSON.parse(savedUser) : null
+  this.loadUser()
+  window.addEventListener('auth-changed', this.loadUser)
+},
+
+beforeUnmount() {
+  window.removeEventListener('auth-changed', this.loadUser)
+},
+
+methods: {
+  loadUser() {
+    try {
+      const savedUser = localStorage.getItem('user')
+      this.user = savedUser ? JSON.parse(savedUser) : null
+    } catch (error) {
+      console.error('Neizdevās ielādēt lietotāju:', error)
+      this.user = null
+    }
   },
 
-  methods: {
-    // Izraksta lietotāju no sistēmas.
-    async logout() {
+  async logout() {
+    try {
       await axios.get('/sanctum/csrf-cookie')
       await axios.post('/logout')
-      this.user = null
-      localStorage.removeItem('user')
-      this.$router.push('/')
+    } catch (error) {
+      console.error('Logout error:', error.response?.data || error)
+
+      if (error.response?.status !== 401) {
+        return
+      }
     }
+
+    this.user = null
+    localStorage.removeItem('user')
+    window.dispatchEvent(new Event('auth-changed'))
+    this.$router.push('/')
   }
+}
 }
 </script>
 
 <template>
   <v-app>
-    <!-- Galvene ar navigāciju un lietotāja izvēlni. -->
-    <v-app-bar flat :height="64" class="rd-bar">
-      <div class="rd-header">
+    <!-- Kopējā galvene visām READALOT lapām. -->
+    <v-app-bar flat :height="65" class="rd-bar">
+  <div class="rd-header">
 
-        <!-- Logotips, kas ved uz sākumlapu. -->
-        <div class="rd-logo" @click="$router.push('/')">
-          <span class="rd-logo-mark">
-            <i></i><i></i><i></i>
-          </span>
-          READALOT
-        </div>
+    <!-- Logo -->
+    <router-link to="/" class="rd-logo">
+      READALOT
+    </router-link>
 
-        <!-- Galvenās sadaļas. -->
-        <nav class="rd-nav">
-          <router-link
-            to="/books"
-            class="rd-nav-item"
-            :class="{ active: $route.path.startsWith('/books') }"
-          >Katalogs</router-link>
+    <!-- pogas pa labi -->
+    <div class="rd-actions">
 
-          <router-link
-            to="/boards"
-            class="rd-nav-item"
-            :class="{ active: $route.path.startsWith('/boards') }"
-          >Kolekcijas</router-link>
+      <router-link to="/books" class="rd-catalog">
+        Katalogs
+      </router-link>
 
-          <router-link to="/#features" class="rd-nav-item">Kā tas darbojas</router-link>
-        </nav>
+      <!-- Ja lietotājs ir autorizēts -->
+      <v-menu v-if="user" offset-y>
+        <template v-slot:activator="{ props }">
+          <v-btn v-bind="props" class="rd-login-btn" variant="flat">
+            <span class="rd-user-name">{{ user.user_name }}</span>
+            <v-icon end>mdi-chevron-down</v-icon>
+          </v-btn>
+        </template>
 
-        <!-- Pēc pieslēgšanās rāda lietotāja izvēlni, citādi — pieteikšanās pogas. -->
-        <div class="rd-actions">
-          <v-menu v-if="user" offset-y>
-            <template v-slot:activator="{ props }">
-              <v-btn v-bind="props" class="rd-user" variant="text">
-                {{ user.user_name }}
-                <v-icon end>mdi-chevron-down</v-icon>
-              </v-btn>
-            </template>
+        <v-list class="rd-user-menu">
+          <v-list-item v-if="user.role === 'admin'" @click="$router.push('/admin')">
+            <v-list-item-title>Admin panel</v-list-item-title>
+          </v-list-item>
 
-            <v-list>
-              <!-- Administratora sadaļas. -->
-              <v-list-item v-if="user.role === 'admin'" @click="$router.push('/admin')">
-                <v-list-item-title>Admin panel</v-list-item-title>
-              </v-list-item>
+          <v-list-item v-if="user.role === 'admin'" @click="$router.push('/admin/stats')">
+            <v-list-item-title>Statistika</v-list-item-title>
+          </v-list-item>
 
-              <v-list-item v-if="user.role === 'admin'" @click="$router.push('/admin/stats')">
-                <v-list-item-title>Statistika</v-list-item-title>
-              </v-list-item>
+          <v-divider v-if="user.role === 'admin'" />
 
-              <v-divider v-if="user.role === 'admin'" />
+          <v-list-item @click="$router.push('/saved')">
+            <v-list-item-title>Saglabātās grāmatas</v-list-item-title>
+          </v-list-item>
 
-              <!-- Lietotāja personīgās sadaļas. -->
-              <v-list-item @click="$router.push('/saved')">
-                <v-list-item-title>Saglabātās grāmatas</v-list-item-title>
-              </v-list-item>
+          <v-list-item @click="$router.push('/boards')">
+            <v-list-item-title>Kolekcijas</v-list-item-title>
+          </v-list-item>
 
-              <v-list-item @click="$router.push('/boards')">
-                <v-list-item-title>Kolekcijas</v-list-item-title>
-              </v-list-item>
+          <v-list-item @click="$router.push('/comments')">
+            <v-list-item-title>Mani komentāri</v-list-item-title>
+          </v-list-item>
 
-              <v-list-item @click="$router.push('/comments')">
-                <v-list-item-title>Mani komentāri</v-list-item-title>
-              </v-list-item>
+          <v-divider />
 
-              <v-divider />
+          <v-list-item @click="logout">
+            <v-list-item-title>Iziet</v-list-item-title>
+          </v-list-item>
+        </v-list>
+      </v-menu>
 
-              <v-list-item @click="logout">
-                <v-list-item-title>Iziet</v-list-item-title>
-              </v-list-item>
-            </v-list>
-          </v-menu>
+      <!-- Ja lietotājs nav autorizēts -->
+      <router-link v-else to="/login" class="rd-login-btn">
+        Pieslēgties
+      </router-link>
 
-          <!-- Pogas lietotājiem, kuri vēl nav pieslēgušies. -->
-          <template v-else>
-            <router-link to="/login" class="rd-login">Pieslēgties</router-link>
-            <v-btn class="rd-signup" to="/register" variant="flat">Reģistrēties</v-btn>
-          </template>
-        </div>
-      </div>
-    </v-app-bar>
+    </div>
+  </div>
+</v-app-bar>
 
-    <!-- Šeit tiek parādīta izvēlētā lapa. -->
-    <v-main>
+    <!-- Šeit tiek attēlota izvēlētā lapa. -->
+    <v-main class="rd-main">
       <RouterView />
     </v-main>
 
-    <!-- Lapas apakšdaļa ar noderīgām saitēm. -->
+    <!-- Kopējā kājene visām lapām. -->
     <v-footer class="rd-footer">
       <div class="rd-footer-inner">
-        <span>&copy; 2026 READALOT</span>
-        <div class="rd-footer-links">
-          <router-link to="/">Par sistēmu</router-link>
-          <router-link to="/">Privātums</router-link>
-          <router-link to="/">Lietošanas noteikumi</router-link>
-          <router-link to="/">Palīdzība</router-link>
-        </div>
+        <span>© 2026 READALOT</span>
       </div>
     </v-footer>
   </v-app>
 </template>
 
 <style>
-/* Izmantotie fonti: ABeeZee saskarnei un Cormorant Garamond virsrakstiem. */
-@import url('https://fonts.googleapis.com/css2?family=ABeeZee:ital@0;1&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap');
+/* READALOT Calm Library dizaina krāsas un fonti. */
+@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Rubik:wght@400;500;600;700&display=swap');
 
 :root {
-  --rd-font-body: 'ABeeZee', sans-serif;
-  --rd-font-display: 'Cormorant Garamond', Georgia, serif;
+  --rd-pine: #302F2C;
+  --rd-paper: #EFEDE3;
+  --rd-mist: #D2CFC2;
+  --rd-sage: #E3E0D4;
+  --rd-clay: #B87D65;
+
+  --rd-font-body: 'Figtree', sans-serif;
+  --rd-font-display: 'Rubik', sans-serif;
 }
 
-/* Kopējais lapas izskats un pamatteksta fonts. */
 html,
 body,
+#app,
 .v-application {
   font-family: var(--rd-font-body);
-  background: rgb(var(--v-theme-paper));
-  color: rgb(var(--v-theme-graphite));
+  background: var(--rd-paper);
+  color: var(--rd-pine);
 }
 
 .v-application,
 .v-application button,
 .v-application input,
 .v-application textarea,
-.v-application .v-btn {
+.v-application .v-btn,
+.v-list-item,
+.v-list-item-title {
   font-family: var(--rd-font-body);
 }
 
@@ -161,183 +169,265 @@ a {
   text-decoration: none;
 }
 
-/* Galvenes izkārtojums. */
+/* Galvene — maiga salvijas krāsa kā jaunajā sākumlapas dizainā. */
 .rd-bar {
-  background: rgb(var(--v-theme-paper)) !important;
-  border-bottom: 1px solid rgb(var(--v-theme-mist)) !important;
-  height: 64px !important;
+  background: var(--rd-sage) !important;
+  color: var(--rd-pine) !important;
+  height: 65px !important;
+  min-height: 65px !important;
+  border: 0 !important;
+  box-shadow: none !important;
 }
 
 .rd-bar .v-toolbar__content {
-  height: 64px !important;
+  height: 65px !important;
+  min-height: 65px !important;
   padding: 0 !important;
+  display: block !important;
 }
 
 .rd-header {
   width: 100%;
-  height: 64px;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 32px;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  padding: 8px 5% 0;
+  display: flex;
+  justify-content: space-between;
   align-items: center;
+  box-sizing: border-box;
 }
 
-/* Logotips un tā dekoratīvā ikona. */
+/* Vienkāršots logotips atbilstoši Stitch dizainam. */
 .rd-logo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   justify-self: start;
-  cursor: pointer;
-  font-family: var(--rd-font-body);
-  font-weight: 500;
-  font-size: 13px;
-  line-height: 1.2;
-  letter-spacing: 0.18em;
-  color: rgb(var(--v-theme-ink));
+  color: var(--rd-pine);
+  font-family: var(--rd-font-display);
+  font-size: 24px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+  transition: opacity 120ms ease;
 }
 
-.rd-logo-mark {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 16px;
+.rd-logo:hover {
+  opacity: 0.72;
 }
 
-.rd-logo-mark i {
-  display: block;
-  width: 4px;
-  background: rgb(var(--v-theme-ink));
-}
-
-.rd-logo-mark i:nth-child(1) { 
-  height: 14px; 
-}
-.rd-logo-mark i:nth-child(2) { 
-  height: 16px; 
-  background: rgb(var(--v-theme-mint)); 
-}
-.rd-logo-mark i:nth-child(3) { 
-  height: 12px; 
-  background: rgb(var(--v-theme-steel)); 
-}
-
-/* Navigācija un aktīvās sadaļas noformējums. */
+/* Navigācija. */
 .rd-nav {
   display: flex;
-  gap: 32px;
+  align-items: center;
   justify-self: center;
+  gap: 32px;
 }
 
 .rd-nav-item {
-  font-family: var(--rd-font-body);
-  font-size: 12px;
-  line-height: 1.6;
-  letter-spacing: normal;
-  color: rgb(var(--v-theme-plum));
-  border-bottom: 1px solid transparent;
-  transition: color 0.2s;
+  position: relative;
+  padding: 8px 0;
+  color: #57554F;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 500;
+  transition: color 120ms ease;
+}
+
+.rd-nav-item::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1px;
+  height: 2px;
+  background: var(--rd-clay);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 160ms ease;
 }
 
 .rd-nav-item:hover,
 .rd-nav-item.active {
-  color: rgb(var(--v-theme-ink));
-  border-bottom-color: rgb(var(--v-theme-mint));
+  color: var(--rd-pine);
+}
+
+.rd-nav-item:hover::after,
+.rd-nav-item.active::after {
+  transform: scaleX(1);
 }
 
 /* Pieteikšanās pogas un lietotāja izvēlne. */
 .rd-actions {
-  display: flex;
+  display: flex !important;
   align-items: center;
-  justify-self: end;
-  gap: 20px;
+  justify-content: flex-end;
+  gap: 30px;
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
-.rd-login {
+.rd-catalog {
+  display: inline-flex;
+  align-items: center;
+  color: var(--rd-pine) !important;
   font-family: var(--rd-font-body);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: normal;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
   white-space: nowrap;
-  color: rgb(var(--v-theme-ink));
+  transition: opacity 0.2s ease;
 }
 
-.rd-signup {
+.rd-catalog:hover {
+  opacity: 0.65;
+}
+
+.rd-login-btn {
+  display: inline-flex !important;
+  justify-content: center;
+  align-items: center;
+  min-width: 120px !important;
+  height: 44px !important;
+  padding: 0 20px !important;
+  border: none !important;
+  border-radius: 999px !important;
+  background: #F7F5EE !important;
+  color: var(--rd-pine) !important;
   font-family: var(--rd-font-body);
-  background: rgb(var(--v-theme-ink)) !important;
-  color: #fff !important;
-  border-radius: 4px !important;
-  height: 32px !important;
-  min-width: 0 !important;
-  padding: 0 18px !important;
-  font-size: 12px !important;
-  font-weight: 500;
-  letter-spacing: 0 !important;
-  text-transform: none !important;
-  white-space: nowrap;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.rd-user-name {
+  font-family: 'Figtree', sans-serif !important;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.rd-login-btn:hover {
+  background: #FFFFFF !important;
+  transform: translateY(-1px);
+}
+
+.rd-login:hover {
+  opacity: 0.7;
+}
+
+.rd-signup:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
 }
 
 .rd-user {
-  font-family: var(--rd-font-body);
-  text-transform: none !important;
+  color: var(--rd-pine) !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
   letter-spacing: 0 !important;
-  font-size: 13px !important;
-  color: rgb(var(--v-theme-ink));
+  text-transform: none !important;
 }
 
-.v-list-item,
-.v-list-item-title {
-  font-family: var(--rd-font-body);
+.rd-user-menu {
+  background: var(--rd-paper) !important;
+  color: var(--rd-pine) !important;
+  border: 1px solid var(--rd-mist);
+  border-radius: 12px !important;
+  box-shadow: 0 12px 32px rgb(48 47 44 / 12%) !important;
 }
 
-/* Kājenes izkārtojums un saites. */
+.rd-user-menu .v-list-item {
+  min-height: 42px;
+  font-size: 14px;
+}
+
+.rd-user-menu .v-list-item:hover {
+  background: var(--rd-sage);
+}
+
+/* Galvenais saturs. */
+.rd-main {
+  background: var(--rd-paper);
+}
+
+/* Kājenes noformējums tajā pašā krāsu paletē. */
 .rd-footer {
-  background: rgb(var(--v-theme-paper)) !important;
-  border-top: 1px solid rgb(var(--v-theme-mist));
   padding: 0 !important;
+  background: var(--rd-paper) !important;
+  color: var(--rd-pine) !important;
+  border-top: 1px solid var(--rd-mist);
 }
 
 .rd-footer-inner {
   width: 100%;
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 18px 32px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-family: var(--rd-font-body);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: rgb(var(--v-theme-plum));
+  padding: 20px 22px;
+  display: flex;           
+  justify-content: center; 
+  align-items: center;     
+  text-align: center;      
+  gap: 20px;
+  font-size: 10px;
+  font-weight: 500;
+  color: #57554F;
 }
 
-.rd-footer-links {
-  display: flex;
-  gap: 22px;
-  letter-spacing: 0;
-}
 
-.rd-footer-links a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* Vienkāršots izkārtojums mazākiem ekrāniem. */
+/* Pielāgošana planšetēm un telefoniem. */
 @media (max-width: 960px) {
+  .rd-header {
+    grid-template-columns: 1fr auto;
+    padding: 0 20px;
+  }
+
   .rd-nav {
     display: none;
   }
 
+  .rd-footer-inner {
+    flex-direction: column;
+    text-align: center;
+    gap: 14px;
+  }
+
+  .rd-footer-links {
+    justify-content: center;
+    gap: 12px 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .rd-bar,
+  .rd-bar .v-toolbar__content {
+    height: 65px !important;
+  }
+
   .rd-header {
     padding: 0 16px;
-    grid-template-columns: 1fr auto;
+  }
+
+  .rd-logo {
+    font-size: 21px;
+  }
+
+  .rd-actions {
+    gap: 10px;
+  }
+
+  .rd-login {
+    font-size: 12px;
+  }
+
+  .rd-signup {
+    height: 38px !important;
+    padding: 0 14px !important;
+    font-size: 12px !important;
   }
 
   .rd-footer-inner {
-    flex-direction: column;
-    gap: 10px;
+    padding: 18px 16px;
   }
 }
 </style>
